@@ -1,2 +1,0 @@
-package modelo;
-public enum Rol { ADMINISTRADOR, ASESOR_INMOBILIARIO, INGENIERO_RESIDENTE }

@@ -1,11 +1,25 @@
 package modelo;
+
 public class EstadoCuenta {
-    private Cliente cliente;
+
     private Venta venta;
-    private double precioTotal;
-    private double igv;
-    private double totalPagado;
-    private double totalCuotasVencidas;
-    private double interesesMoratorios;
-    private double saldoPendiente;
+
+    public EstadoCuenta(Venta v) {
+        venta = v;
+    }
+
+    public double calcularSaldo() {
+        if (venta == null) {
+            return 0;
+        }
+        return venta.getCronograma() == null ? venta.getMontoFinanciado() : venta.getCronograma().getSaldoPendiente();
+    }
+
+    public Venta getVenta() {
+        return venta;
+    }
+
+    public void setVenta(Venta v) {
+        venta = v;
+    }
 }

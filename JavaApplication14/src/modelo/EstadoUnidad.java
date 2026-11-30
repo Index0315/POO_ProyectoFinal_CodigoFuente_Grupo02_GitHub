@@ -1,2 +1,5 @@
 package modelo;
-public enum EstadoUnidad { DISPONIBLE, SEPARADA, VENDIDA, ENTREGADA }
+
+public enum EstadoUnidad {
+    DISPONIBLE, SEPARADA, VENDIDA, ENTREGADA
+}
