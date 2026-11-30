@@ -46,6 +46,19 @@ public class FrmPrincipal extends JFrame {
             tabs.addTab("Postventa", panelPostventa());
         }
         add(tabs, BorderLayout.CENTER);
+
+        tabs.addChangeListener(e -> {
+            int indice = tabs.getSelectedIndex();
+
+            if (indice >= 0) {
+                String titulo = tabs.getTitleAt(indice);
+
+                if (titulo.equals("Reportes") || titulo.equals("Estado de cuenta")) {
+                    actualizarResumen();
+                }
+            }
+        });
+
     }
 
     private JPanel base(String title) {
@@ -227,13 +240,104 @@ public class FrmPrincipal extends JFrame {
         return p;
     }
 
+    private JLabel lblEmpleados;
+    private JLabel lblClientes;
+    private JLabel lblProyectos;
+    private JLabel lblAdicionales;
+    private JLabel lblVentas;
+    private JLabel lblPagos;
+    private JLabel lblDisponibles;
+    private JLabel lblSeparadas;
+    private JLabel lblVendidas;
+    private JLabel lblEntregadas;
+
     private JPanel panelReportes() {
-        JPanel p = base("Indicadores gerenciales");
-        JTextArea a = new JTextArea("RESUMEN DEL SISTEMA\n\nEmpleados: " + s.nEmpleados + "\nClientes: " + s.nClientes + "\nProyectos: " + s.nProyectos + "\nAdicionales: " + s.nAdicionales + "\nVentas: " + s.nVentas + "\nPagos: " + s.nPagos + "\n\nUnidades disponibles: " + s.contarUnidades(EstadoUnidad.DISPONIBLE) + "\nSeparadas: " + s.contarUnidades(EstadoUnidad.SEPARADA) + "\nVendidas: " + s.contarUnidades(EstadoUnidad.VENDIDA) + "\nEntregadas: " + s.contarUnidades(EstadoUnidad.ENTREGADA));
-        a.setFont(new Font("Monospaced", 0, 15));
-        a.setEditable(false);
-        p.add(new JScrollPane(a), BorderLayout.CENTER);
+
+        JPanel p = base("Resumen general del sistema");
+
+        JPanel contenido = new JPanel(
+                new GridLayout(0, 2, 15, 15)
+        );
+
+        lblEmpleados = new JLabel();
+        lblClientes = new JLabel();
+        lblProyectos = new JLabel();
+        lblAdicionales = new JLabel();
+        lblVentas = new JLabel();
+        lblPagos = new JLabel();
+
+        lblDisponibles = new JLabel();
+        lblSeparadas = new JLabel();
+        lblVendidas = new JLabel();
+        lblEntregadas = new JLabel();
+
+        contenido.add(lblEmpleados);
+        contenido.add(lblClientes);
+
+        contenido.add(lblProyectos);
+        contenido.add(lblAdicionales);
+
+        contenido.add(lblVentas);
+        contenido.add(lblPagos);
+
+        contenido.add(lblDisponibles);
+        contenido.add(lblSeparadas);
+
+        contenido.add(lblVendidas);
+        contenido.add(lblEntregadas);
+
+        p.add(contenido, BorderLayout.CENTER);
+
+        actualizarResumen();
+
         return p;
+    }
+
+    private void actualizarResumen() {
+
+        lblEmpleados.setText(
+                "Empleados registrados: " + s.nEmpleados
+        );
+
+        lblClientes.setText(
+                "Clientes registrados: " + s.nClientes
+        );
+
+        lblProyectos.setText(
+                "Proyectos registrados: " + s.nProyectos
+        );
+
+        lblAdicionales.setText(
+                "Adicionales registrados: " + s.nAdicionales
+        );
+
+        lblVentas.setText(
+                "Ventas registradas: " + s.nVentas
+        );
+
+        lblPagos.setText(
+                "Pagos registrados: " + s.nPagos
+        );
+
+        lblDisponibles.setText(
+                "Unidades disponibles: "
+                + s.contarUnidades(EstadoUnidad.DISPONIBLE)
+        );
+
+        lblSeparadas.setText(
+                "Unidades separadas: "
+                + s.contarUnidades(EstadoUnidad.SEPARADA)
+        );
+
+        lblVendidas.setText(
+                "Unidades vendidas: "
+                + s.contarUnidades(EstadoUnidad.VENDIDA)
+        );
+
+        lblEntregadas.setText(
+                "Unidades entregadas: "
+                + s.contarUnidades(EstadoUnidad.ENTREGADA)
+        );
     }
 
     private void error(String s) {
