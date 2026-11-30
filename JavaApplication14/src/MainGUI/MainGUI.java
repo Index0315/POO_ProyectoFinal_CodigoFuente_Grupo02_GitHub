@@ -14,10 +14,6 @@ import comprobantes.VentanaComprobantes;
 import comprobantes.GestorComprobantes;
 import reportes.VentanaReportes;
 
-/**
- * Ventana principal: crea los módulos una sola vez y los mantiene
- * reutilizables.
- */
 public class MainGUI extends JFrame {
 
     private VentanaProyectos proyectos = new VentanaProyectos();
