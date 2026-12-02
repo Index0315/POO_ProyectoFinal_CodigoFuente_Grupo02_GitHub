@@ -14,7 +14,8 @@ public class GestorReportes {
         if (nInventario == inventario.length) {
             return false;
         }
-        inventario[nInventario++] = d;
+        inventario[nInventario] = d;
+        nInventario++;
         return true;
     }
 
@@ -22,7 +23,8 @@ public class GestorReportes {
         if (nProductividad == productividad.length) {
             return false;
         }
-        productividad[nProductividad++] = d;
+        productividad[nProductividad] = d;
+        nProductividad++;
         return true;
     }
 
@@ -30,7 +32,8 @@ public class GestorReportes {
         if (nMorosidad == morosidad.length) {
             return false;
         }
-        morosidad[nMorosidad++] = d;
+        morosidad[nMorosidad] = d;
+        nMorosidad++;
         return true;
     }
 
@@ -38,7 +41,8 @@ public class GestorReportes {
         if (nIngresos == ingresos.length) {
             return false;
         }
-        ingresos[nIngresos++] = d;
+        ingresos[nIngresos] = d;
+        nIngresos++;
         return true;
     }
 

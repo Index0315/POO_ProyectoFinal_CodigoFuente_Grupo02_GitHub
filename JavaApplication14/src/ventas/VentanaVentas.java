@@ -1,11 +1,15 @@
 package ventas;
 
+import java.awt.event.ActionEvent;
+import java.awt.event.ActionListener;
+import utilitario.Validaciones;
 import clientes.*;
+import adicionales.*;
+import personal.Empleado;
 import proyectosdepartamentos.*;
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
-import java.util.Locale;
 
 public class VentanaVentas extends JFrame {
 
@@ -13,6 +17,17 @@ public class VentanaVentas extends JFrame {
     private clientes.VentanaClientes ventanaClientes;
     private avanceobra.GestorAvanceObra gestorAvance;
     private comprobantes.GestorComprobantes gestorComprobantes;
+    private VentanaAdicionales fuenteAdicionales;
+    private Empleado asesor;
+    private JTextField tfBanco = new JTextField("0", 8);
+
+    public void setAdicionales(VentanaAdicionales adicionales) {
+        fuenteAdicionales = adicionales;
+    }
+    public void setAsesor(Empleado asesor) {
+        this.asesor = asesor;
+    }
+
     private Venta[] ventas = new Venta[200];
     private int nVentas = 0;
     private int correlativo = 1;
@@ -20,7 +35,11 @@ public class VentanaVentas extends JFrame {
     private JComboBox<Cliente> cbCliente = new JComboBox<>();
     private JComboBox<Unidad> cbUnidad = new JComboBox<>();
     private JTextField tfInicial = new JTextField("0", 8), tfCuotas = new JTextField("12", 5), tfSeparacion = new JTextField("500", 7);
-    private DefaultTableModel modelo = new DefaultTableModel(new String[]{"Contrato", "Cliente", "Unidad/Torre", "Tipo", "Precio", "Inicial", "Cuotas", "Estado", "Saldo"}, 0);
+    private DefaultTableModel modelo = new DefaultTableModel(new String[]{"Contrato", "Cliente", "Unidad/Torre", "Tipo", "Precio", "Inicial", "Cuotas", "Estado", "Saldo"}, 0) {
+        public boolean isCellEditable(int fila, int columna) {
+            return false;
+        }
+    };
     private JTable tabla = new JTable(modelo);
 
     public VentanaVentas() {
@@ -47,7 +66,46 @@ public class VentanaVentas extends JFrame {
         crearInterfaz();
     }
 
+    public void actualizarEstados() {
+        for (int i = 0; i < nVentas; i++) {
+            ventas[i].actualizarMorosidad(java.time.LocalDate.now());
+        }
+        actualizarTabla();
+    }
+
+    public boolean clienteEnVenta(Cliente cliente) {
+        for (int i = 0; i < nVentas; i++) {
+            Venta v = ventas[i];
+            if (v.getCliente() == cliente) {
+                return true;
+            }
+            if (v.getDetalle() != null && v.getDetalle().contieneCliente(cliente)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public boolean proyectoEnVenta(String codigo) {
+        for (int i = 0; i < nVentas; i++) {
+            if (ventas[i].getCodigoProyecto().equalsIgnoreCase(codigo)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public boolean unidadEnVenta(Unidad unidad) {
+        for (int i = 0; i < nVentas; i++) {
+            if (ventas[i].getUnidad() == unidad) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public void actualizarListas() {
+        actualizarEstados();
         cbProyecto.removeAllItems();
         cbCliente.removeAllItems();
         if (ventanaProyectos != null) for (Proyecto p : ventanaProyectos.getProyectos()) cbProyecto.addItem(p);
@@ -64,34 +122,10 @@ public class VentanaVentas extends JFrame {
         if (ventanaClientes != null) {
             for (Cliente c : ventanaClientes.getClientes()) cbCliente.addItem(c);
         }
-        cbProyecto.addActionListener(e -> actualizarUnidades());
-        cbCliente.setRenderer(new DefaultListCellRenderer() {
-            public Component getListCellRendererComponent(JList<?> l, Object v, int i, boolean s, boolean f) {
-                super.getListCellRendererComponent(l, v, i, s, f);
-                if (v instanceof Cliente) {
-                    Cliente c = (Cliente) v;
-                    setText(c.getDni() + " - " + c.nombreCompleto() + " (" + c.getModalidad().getNombre() + ")");
-                }
-                return this;
-            }
-        });
-        cbProyecto.setRenderer(new DefaultListCellRenderer() {
-            public Component getListCellRendererComponent(JList<?> l, Object v, int i, boolean s, boolean f) {
-                super.getListCellRendererComponent(l, v, i, s, f);
-                if (v instanceof Proyecto) {
-                    setText(((Proyecto) v).getCodigo() + " - " + ((Proyecto) v).getNombre());
-                }
-                return this;
-            }
-        });
-        cbUnidad.setRenderer(new DefaultListCellRenderer() {
-            public Component getListCellRendererComponent(JList<?> l, Object v, int i, boolean s, boolean f) {
-                super.getListCellRendererComponent(l, v, i, s, f);
-                if (v instanceof Unidad) {
-                    Unidad u = (Unidad) v;
-                    setText(u.getCodigo() + " / Torre " + u.getTorre() + " / " + u.getTipo() + " / S/ " + String.format(Locale.US, "%.2f", u.calcularPrecio()) + " / " + u.getEstado());
-                }
-                return this;
+        cbProyecto.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                actualizarUnidades();
             }
         });
         top.add(new JLabel("Proyecto:"));
@@ -106,17 +140,49 @@ public class VentanaVentas extends JFrame {
         top.add(tfCuotas);
         top.add(new JLabel("Pago de separación (S/):"));
         top.add(tfSeparacion);
-        JButton registrar = new JButton("Registrar separación"), firmar = new JButton("Firmar contrato"), pagar = new JButton("Registrar pago de cuota"), desistir = new JButton("Desistir"), entregar = new JButton("Registrar entrega"), cronograma = new JButton("Ver cronograma / historial");
-        JPanel acciones = new JPanel(new FlowLayout(FlowLayout.LEFT));
-        for (JButton b : new JButton[]{registrar, firmar, pagar, desistir, entregar, cronograma}) {
+        top.add(new JLabel("Desembolso del banco previsto (0 para contado):"));
+        top.add(tfBanco);
+        JButton registrar = new JButton("Registrar separación"), firmar = new JButton("Firmar contrato"), pagar = new JButton("Registrar pago de cuota"), desistir = new JButton("Desistir"), cronograma = new JButton("Ver cronograma / historial"), banco = new JButton("Registrar desembolso");
+        JPanel acciones = new JPanel(new GridLayout(2, 3, 6, 6));
+        for (JButton b : new JButton[]{registrar, firmar, pagar, desistir, cronograma, banco}) {
             acciones.add(b);
         }
-        registrar.addActionListener(e -> registrarVenta());
-        firmar.addActionListener(e -> firmar());
-        pagar.addActionListener(e -> pagar());
-        desistir.addActionListener(e -> desistir());
-        entregar.addActionListener(e -> entregar());
-        cronograma.addActionListener(e -> verDetalle());
+        registrar.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                registrarVenta();
+            }
+        });
+        firmar.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                firmar();
+            }
+        });
+        pagar.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                pagar();
+            }
+        });
+        desistir.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                desistir();
+            }
+        });
+        cronograma.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                verDetalle();
+            }
+        });
+        banco.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                desembolso();
+            }
+        });
         JPanel norte = new JPanel(new BorderLayout());
         norte.add(top, BorderLayout.CENTER);
         norte.add(acciones, BorderLayout.SOUTH);
@@ -138,8 +204,47 @@ public class VentanaVentas extends JFrame {
         }
     }
 
+    private DetalleVenta elegirDetalle(Proyecto proyecto, Cliente titular) {
+        Cliente[] todos = ventanaClientes.getClientes();
+        JList<Cliente> copropietarios = new JList<>(todos);
+        Adicional[] extras = new Adicional[0];
+        PaquetePromocional[] paquetes = new PaquetePromocional[0];
+        if (fuenteAdicionales != null) {
+            extras = fuenteAdicionales.getAdicionales(proyecto.getCodigo());
+            paquetes = fuenteAdicionales.getPaquetes(proyecto.getCodigo());
+        }
+        JList<Adicional> listaExtras = new JList<>(extras);
+        JList<PaquetePromocional> listaPaquetes = new JList<>(paquetes);
+        copropietarios.setVisibleRowCount(4);
+        listaExtras.setVisibleRowCount(4);
+        listaPaquetes.setVisibleRowCount(4);
+        Object[] campos = {"Copropietarios registrados (no seleccionar al titular)", new JScrollPane(copropietarios),
+            "Adicionales (Ctrl para seleccionar varios)", new JScrollPane(listaExtras),
+            "Paquetes (Ctrl para seleccionar varios)", new JScrollPane(listaPaquetes)};
+        if (JOptionPane.showConfirmDialog(this, campos, "Detalle opcional de venta",
+                JOptionPane.OK_CANCEL_OPTION) != JOptionPane.OK_OPTION) return null;
+        int[] indices = copropietarios.getSelectedIndices();
+        Cliente[] elegidos = new Cliente[indices.length];
+        for (int i = 0; i < indices.length; i++) {
+            elegidos[i] = todos[indices[i]];
+            if (elegidos[i] == titular) { msg("El titular no puede ser copropietario."); return null; }
+        }
+        indices = listaExtras.getSelectedIndices();
+        Adicional[] seleccionExtras = new Adicional[indices.length];
+        for (int i = 0; i < indices.length; i++) seleccionExtras[i] = extras[indices[i]];
+        indices = listaPaquetes.getSelectedIndices();
+        PaquetePromocional[] seleccionPaquetes = new PaquetePromocional[indices.length];
+        for (int i = 0; i < indices.length; i++) seleccionPaquetes[i] = paquetes[indices[i]];
+        return new DetalleVenta(elegidos, seleccionExtras, seleccionPaquetes);
+    }
+
     private void registrarVenta() {
         try {
+            if (asesor == null) {
+                msg("Inicie sesión como asesor.");
+                return;
+            }
+            actualizarEstados();
             Proyecto p = (Proyecto) cbProyecto.getSelectedItem();
             Cliente c = (Cliente) cbCliente.getSelectedItem();
             Unidad u = (Unidad) cbUnidad.getSelectedItem();
@@ -150,8 +255,36 @@ public class VentanaVentas extends JFrame {
             double inicial = Double.parseDouble(tfInicial.getText());
             int cuotas = Integer.parseInt(tfCuotas.getText());
             double separacion = Double.parseDouble(tfSeparacion.getText());
-            double precio = u.calcularPrecio();
-            double inicialMin = c.getModalidad().calcularCuotaInicialMinima(precio);
+            double banco = Double.parseDouble(tfBanco.getText());
+            if (nVentas == ventas.length) {
+                msg("Se alcanzo el limite de ventas.");
+                return;
+            }
+            DetalleVenta detalle = elegirDetalle(p, c);
+            if (detalle == null) return;
+            String errorStock = detalle.validarStock();
+            if (!errorStock.isEmpty()) { msg(errorStock); return; }
+            double precioUnidad = u.calcularPrecio();
+            double precioBase = precioUnidad + detalle.getPrecioAdicionales() + detalle.getPrecioPaquetes();
+            if (!Double.isFinite(precioBase) || precioBase <= 0) {
+                msg("El precio calculado no es válido.");
+                return;
+            }
+            double descuento = c.getModalidad().calcularDescuento(precioBase);
+            if (c.getModalidad() instanceof CreditoMivivienda) {
+                descuento = Math.min(precioUnidad, c.getModalidad().calcularDescuento(precioUnidad));
+            }
+            double precio = Math.round(Math.max(0, precioBase - descuento) * 100) / 100.0;
+            if (!Validaciones.montoValido(precio) || precio <= 0) {
+                msg("El precio final debe ser mayor que cero y válido.");
+                return;
+            }
+            double inicialMin = Math.round(c.getModalidad().calcularCuotaInicialMinima(precioBase) * 100) / 100.0;
+            if (!Validaciones.montoValido(inicial) || !Validaciones.montoValido(separacion)
+                    || inicial < 0 || inicial > precio || separacion <= 0 || separacion > inicial) {
+                msg("Los pagos deben ser válidos, con hasta dos decimales, y la separación no debe superar la inicial.");
+                return;
+            }
             if (!u.getEstado().equalsIgnoreCase("Disponible")) {
                 msg("El departamento " + u.getCodigo() + " de la Torre " + u.getTorre() + " ya fue separado o vendido.");
                 return;
@@ -164,23 +297,50 @@ public class VentanaVentas extends JFrame {
                 msg("La cuota inicial mínima para " + c.getModalidad().getNombre() + " es S/ " + String.format("%.2f", inicialMin));
                 return;
             }
-            double saldo = Math.max(0, precio - inicial);
-            double mensual = saldo / cuotas;
-            if (mensual > c.getIngresoMensualFamiliar() * 0.30) {
-                msg("La cuota mensual (S/ " + String.format("%.2f", mensual) + ") supera el 30% del ingreso familiar.");
+            if (!Validaciones.montoValido(banco) || banco > Math.round((precio - inicial) * 100) / 100.0
+                    || (c.getModalidad() instanceof Contado && banco != 0)) {
+                msg("El desembolso previsto debe estar entre cero y el saldo, y ser cero para contado.");
+                return;
+            }
+            double saldo = Math.max(0, Math.round((precio - inicial - banco) * 100) / 100.0);
+            double mensual = Math.floor(saldo * 100 / cuotas) / 100.0;
+            double ultima = Math.round((saldo - mensual * (cuotas - 1)) * 100) / 100.0;
+            if (Math.max(mensual, ultima) > c.getIngresoMensualFamiliar() * 0.30) {
+                msg("La cuota mensual (S/ " + String.format("%.2f", Math.max(mensual, ultima)) + ") supera el 30% del ingreso familiar.");
                 return;
             }
             if (separacion <= 0) {
                 msg("El pago de separación debe ser mayor a cero.");
                 return;
             }
-            Venta v = new Venta(String.format("C-%04d", correlativo++), c, u, precio, inicial, cuotas, separacion);
-            ventas[nVentas++] = v;
+            if (JOptionPane.showConfirmDialog(this, "Precio de unidad: S/ " + precioUnidad
+                    + "\nAdicionales: S/ " + detalle.getPrecioAdicionales()
+                    + "\nPaquetes: S/ " + detalle.getPrecioPaquetes()
+                    + "\nDescuento o bono: S/ " + descuento + "\nPrecio final: S/ " + precio
+                    + "\nCuota mensual directa: S/ " + mensual,
+                    "Confirmar separacion", JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) return;
+            Venta v = new Venta(String.format("C-%04d", correlativo++), c, u, precio, inicial, cuotas, separacion, banco);
+            v.setDetalle(detalle);
+            // El bono se aplica a la unidad; el descuento al contado se reparte proporcionalmente.
+            if (c.getModalidad() instanceof CreditoMivivienda) {
+                v.setDesglose(precioUnidad - descuento, detalle.getPrecioAdicionales(), detalle.getPrecioPaquetes());
+            } else {
+                double factor = precio / precioBase;
+                v.setDesglose(precioUnidad * factor, detalle.getPrecioAdicionales() * factor, detalle.getPrecioPaquetes() * factor);
+            }
+            v.setAsesor(asesor);
+            v.setCodigoProyecto(p.getCodigo());
+            detalle.reservar();
+            ventas[nVentas] = v;
+            nVentas++;
             actualizarTabla();
             actualizarUnidades();
+            emitirComprobante(v, separacion, "Separación");
             msg("Separación registrada. Contrato: " + v.getNumeroContrato() + "; vence el " + v.getVencimientoSeparacion());
         } catch (NumberFormatException ex) {
             msg("Ingrese valores numéricos válidos para cuota inicial, cuotas y separación.");
+        } catch (IllegalArgumentException ex) {
+            msg(ex.getMessage());
         }
     }
 
@@ -198,15 +358,16 @@ public class VentanaVentas extends JFrame {
         if (v == null) {
             return;
         }
-        String s = JOptionPane.showInputDialog(this, "Confirmar pago de cuota inicial (S/):", String.valueOf(v.getCuotaInicial()));
+        String s = JOptionPane.showInputDialog(this, "Confirmar pago restante de cuota inicial (S/):", String.valueOf(v.getCuotaInicial() - v.getPagoSeparacion()));
         if (s == null) {
             return;
         }
         try {
-            if (v.firmarContrato(Double.parseDouble(s))) {
+            double monto = Double.parseDouble(s);
+            if (v.firmarContrato(monto)) {
                 actualizarTabla();
                 actualizarUnidades();
-                emitirComprobante(v, v.getCuotaInicial(), "Cuota inicial");
+                if (monto > 0) emitirComprobante(v, monto, "Cuota inicial");
                 msg("Contrato firmado. Unidad marcada como Vendida.");
             } else {
                 msg("No se pudo firmar: venta terminal o pago inicial insuficiente.");
@@ -230,10 +391,13 @@ public class VentanaVentas extends JFrame {
             return;
         }
         try {
-            if (v.registrarPagoCuota(Integer.parseInt(n), Double.parseDouble(m))) {
+            int numero = Integer.parseInt(n);
+            double capital = Double.parseDouble(m);
+            if (!confirmarPago(v, numero, capital)) return;
+            if (v.registrarPagoCuota(numero, capital)) {
                 v.actualizarMorosidad(java.time.LocalDate.now());
                 actualizarTabla();
-                emitirComprobante(v, Double.parseDouble(m), "Pago de cuota " + n);
+                emitirComprobante(v, capital, v.getInteresUltimoPago(), "Pago de cuota " + n);
                 msg("Pago registrado.");
             } else {
                 msg("Pago no registrado. Revise estado, cuota y monto.");
@@ -243,13 +407,23 @@ public class VentanaVentas extends JFrame {
         }
     }
 
+    public boolean confirmarPago(Venta v, int numero, double capital) {
+        if (v == null || !v.puedePagarCuota(numero, capital)) {
+            msg("Revise el contrato, numero de cuota y monto.");
+            return false;
+        }
+        double interes = v.getCronograma()[numero - 1].calcularInteres(java.time.LocalDate.now());
+        double igv = Math.round(capital * 0.50 * 0.18 * 100) / 100.0;
+        return JOptionPane.showConfirmDialog(this, String.format("Capital: S/ %.2f\nInteres: S/ %.2f\nIGV: S/ %.2f\nTotal a cobrar: S/ %.2f", capital, interes, igv, capital + interes + igv), "Confirmar pago", JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION;
+    }
+
     private void desistir() {
         Venta v = seleccion();
         if (v == null) {
             return;
         }
-        if (v.getEstado().equals("Desistida") || v.getEstado().equals("Entregada")) {
-            msg("Esta venta ya no puede modificarse.");
+        if (!v.getEstado().equals("Separada")) {
+            msg("Solo se puede desistir una separacion sin contrato firmado.");
             return;
         }
         if (JOptionPane.showConfirmDialog(this, "¿Desistir la venta y liberar unidad?", "Confirmar", JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION) {
@@ -259,25 +433,16 @@ public class VentanaVentas extends JFrame {
         }
     }
 
-    private void entregar() {
+    private void desembolso() {
         Venta v = seleccion();
-        if (v == null) {
-            return;
-        }
-        if (gestorAvance == null || ventanaProyectos == null) {
-            msg("No se puede validar la entrega: falta vincular el avance real de obra.");
-            return;
-        }
-        Proyecto proyecto = ventanaProyectos.buscarProyectoDeUnidad(v.getUnidad());
-        avanceobra.TorreObra torre = proyecto == null ? null : gestorAvance.buscarTorre(proyecto.getCodigo(), v.getUnidad().getTorre());
-        boolean torreTerminada = torre != null && torre.estaTerminada();
-        if (v.entregar(torreTerminada)) {
+        if (v == null) return;
+        if (JOptionPane.showConfirmDialog(this, "Confirmar desembolso por S/ " + v.getMontoBanco(),
+                "Desembolso", JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) return;
+        if (v.registrarDesembolso()) {
             actualizarTabla();
-            actualizarUnidades();
-            msg("Unidad entregada tras validar el avance real de la torre.");
-        } else {
-            msg("Entrega rechazada: la torre debe estar registrada y al 100%, el contrato vigente y el saldo en cero.");
-        }
+            emitirComprobante(v, v.getMontoBanco(), "Desembolso del banco");
+            msg("Desembolso registrado.");
+        } else msg("No corresponde un desembolso pendiente a esta venta.");
     }
 
     private void verDetalle() {
@@ -285,11 +450,22 @@ public class VentanaVentas extends JFrame {
         if (v == null) {
             return;
         }
-        String texto = "Contrato: " + v.getNumeroContrato() + "\nEstado: " + v.getEstado() + "\nSeparación: " + v.getFechaSeparacion() + "\nVence: " + v.getVencimientoSeparacion() + "\nPrecio: S/ " + v.getPrecioFinal() + "\nSaldo: S/ " + v.getSaldo() + "\n\nCRONOGRAMA\n";
+        String cuenta = String.format("Precio neto: S/ %.2f\nIGV total: S/ %.2f\nPrecio con IGV: S/ %.2f\nCapital pagado: S/ %.2f\nCapital pendiente: S/ %.2f\nInteres moratorio pendiente: S/ %.2f\nCuotas vencidas: %d\n\n", v.getPrecioFinal(), v.getPrecioFinal() * 0.09, v.getPrecioFinal() * 1.09, v.totalCapitalPagado(), v.getSaldo(), v.interesPendiente(), v.contarCuotasVencidas(java.time.LocalDate.now()));
+        String texto = cuenta + "Contrato: " + v.getNumeroContrato() + "\nEstado: " + v.getEstado() + "\nSeparación: " + v.getFechaSeparacion() + "\nVence: " + v.getVencimientoSeparacion() + "\nPrecio: S/ " + v.getPrecioFinal() + "\nSaldo: S/ " + v.getSaldo() + "\n\nCRONOGRAMA\n";
         for (int i = 0; i < v.getCantidadCronograma(); i++) {
             Cuota c = v.getCronograma()[i];
-            texto += "Cuota " + c.getNumero() + " - S/ " + String.format("%.2f", c.getMonto()) + " - " + c.getFechaVencimiento() + " - " + (c.isPagada() ? "Pagada" : "Pendiente") + "\n";
+            String estadoCuota = "Pendiente";
+            if (c.isPagada()) {
+                estadoCuota = "Pagada";
+            }
+            if (v.getEstado().equals("Desistida")) {
+                estadoCuota = "Cancelada";
+            }
+            texto += "Cuota " + c.getNumero() + " - S/ " + String.format("%.2f", c.getMonto())
+                    + " - " + c.getFechaVencimiento() + " - " + estadoCuota + "\n";
         }
+        if (v.getDetalle() != null) texto += "\n" + v.getDetalle().resumen();
+        texto += "\nBanco previsto: S/ " + v.getMontoBanco() + " | Desembolsado: " + v.isBancoPagado();
         texto += "\nHISTORIAL\n" + v.getHistorial();
         JTextArea area = new JTextArea(texto, 25, 60);
         area.setEditable(false);
@@ -298,33 +474,56 @@ public class VentanaVentas extends JFrame {
 
     public Venta[] getVentas() {
         Venta[] copia = new Venta[nVentas];
-        System.arraycopy(ventas, 0, copia, 0, nVentas);
+        for (int i = 0; i < nVentas; i++) {
+            copia[i] = ventas[i];
+        }
         return copia;
     }
-    public int getCantidadVentas() { return nVentas; }
+    public int getCantidadVentas() {
+        return nVentas;
+    }
     public Venta buscarContrato(String contrato) {
-        for (int i=0; i<nVentas; i++) if (ventas[i].getNumeroContrato().equalsIgnoreCase(contrato)) return ventas[i];
+        for (int i = 0; i < nVentas; i++) {
+            if (ventas[i].getNumeroContrato().equalsIgnoreCase(contrato)) {
+                return ventas[i];
+            }
+        }
         return null;
     }
 
 
-    private void emitirComprobante(Venta v, double monto, String concepto) {
+    public void emitirComprobante(Venta v, double monto, String concepto) {
+        emitirComprobante(v, monto, 0, concepto);
+    }
+
+    public void emitirComprobante(Venta v, double monto, double interes, String concepto) {
         if (gestorComprobantes == null) return;
-        Object[] opciones = {"Boleta", "Factura", "No emitir"};
-        int eleccion = JOptionPane.showOptionDialog(this, "Emitir comprobante por " + concepto + " (S/ " + String.format("%.2f", monto) + ")?", "Comprobante", JOptionPane.DEFAULT_OPTION, JOptionPane.QUESTION_MESSAGE, null, opciones, opciones[0]);
-        if (eleccion < 0 || eleccion == 2) return;
-        String tipo = opciones[eleccion].toString(), ruc = "", razon = "";
-        if (tipo.equals("Factura")) {
-            ruc = JOptionPane.showInputDialog(this, "RUC (11 dígitos):"); if (ruc == null) return;
-            razon = JOptionPane.showInputDialog(this, "Razón social:"); if (razon == null) return;
+        Object[] opciones = {"Boleta", "Factura"};
+        int eleccion = JOptionPane.showOptionDialog(this, "Comprobante por " + concepto
+                + " (S/ " + String.format("%.2f", monto) + "). Cerrar genera Boleta.",
+                "Comprobante", JOptionPane.DEFAULT_OPTION, JOptionPane.QUESTION_MESSAGE, null, opciones, opciones[0]);
+        String tipo = "Boleta", ruc = "", razon = "";
+        if (eleccion == 1) {
+            while (true) {
+                ruc = JOptionPane.showInputDialog(this, "RUC (11 digitos). Cancelar genera Boleta:");
+                if (ruc == null) break;
+                razon = JOptionPane.showInputDialog(this, "Razon social. Cancelar genera Boleta:");
+                if (razon == null) break;
+                if (Validaciones.tieneDigitos(ruc, 11) && !razon.trim().isEmpty()) {
+                    tipo = "Factura";
+                    break;
+                }
+                msg("Ingrese RUC y razon social validos.");
+            }
         }
+        if (tipo.equals("Boleta")) { ruc = ""; razon = ""; }
         clientes.Cliente c = v.getCliente();
-        comprobantes.Comprobante nuevo = gestorComprobantes.emitir(tipo, v.getNumeroContrato(), c.nombreCompleto(), c.getDni(), monto, ruc, razon);
+        comprobantes.Comprobante nuevo = gestorComprobantes.emitir(tipo, v.getNumeroContrato(), c.nombreCompleto(), c.getDni(), monto, interes, ruc, razon);
         if (nuevo == null) JOptionPane.showMessageDialog(this, "No se emitió el comprobante. Verifique RUC y razón social.");
         else JOptionPane.showMessageDialog(this, "Comprobante " + nuevo.getNumero() + " emitido.");
     }
 
-    private void actualizarTabla() {
+    public void actualizarTabla() {
         modelo.setRowCount(0);
         for (int i = 0; i < nVentas; i++) {
             Venta v = ventas[i];
@@ -337,6 +536,6 @@ public class VentanaVentas extends JFrame {
     }
 
     public static void main(String[] a) {
-        SwingUtilities.invokeLater(() -> new VentanaVentas().setVisible(true));
+        MainGUI.MainGUI.main(a);
     }
 }

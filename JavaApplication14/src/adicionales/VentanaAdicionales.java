@@ -1,5 +1,7 @@
 package adicionales;
 
+import java.awt.event.ActionEvent;
+import java.awt.event.ActionListener;
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
@@ -14,6 +16,51 @@ public class VentanaAdicionales extends JFrame {
     private DefaultTableModel modeloPaquetes;
     private JTable tablaAdicionales;
     private JTable tablaPaquetes;
+    private proyectosdepartamentos.VentanaProyectos proyectos;
+
+    public void setProyectos(proyectosdepartamentos.VentanaProyectos proyectos) {
+        this.proyectos = proyectos;
+    }
+
+    private boolean existeProyecto(String codigo) {
+        if (proyectos == null) return true;
+        for (proyectosdepartamentos.Proyecto p : proyectos.getProyectos()) {
+            if (p.getCodigo().equalsIgnoreCase(codigo)) return true;
+        }
+        return false;
+    }
+
+    public Adicional[] getAdicionales(String codigo) {
+        int n = 0;
+        for (int i = 0; i < cantidadAdicionales; i++) {
+            if (adicionales[i].getCodigoProyecto().equalsIgnoreCase(codigo)) n++;
+        }
+        Adicional[] resultado = new Adicional[n];
+        n = 0;
+        for (int i = 0; i < cantidadAdicionales; i++) {
+            if (adicionales[i].getCodigoProyecto().equalsIgnoreCase(codigo)) resultado[n++] = adicionales[i];
+        }
+        return resultado;
+    }
+
+    public PaquetePromocional[] getPaquetes(String codigo) {
+        int n = 0;
+        for (int i = 0; i < cantidadPaquetes; i++) {
+            if (paquetes[i].getCodigoProyecto().equalsIgnoreCase(codigo)) n++;
+        }
+        PaquetePromocional[] resultado = new PaquetePromocional[n];
+        n = 0;
+        for (int i = 0; i < cantidadPaquetes; i++) {
+            if (paquetes[i].getCodigoProyecto().equalsIgnoreCase(codigo)) resultado[n++] = paquetes[i];
+        }
+        return resultado;
+    }
+
+    public void refrescarTablas() {
+        actualizarTablaAdicionales();
+        actualizarTablaPaquetes();
+    }
+
 
     public VentanaAdicionales() {
         setTitle("Gestión de Adicionales y Paquetes Promocionales");
@@ -44,10 +91,30 @@ public class VentanaAdicionales extends JFrame {
         JButton modificar = new JButton("Modificar");
         JButton eliminar = new JButton("Eliminar");
         JButton actualizar = new JButton("Actualizar tabla");
-        registrar.addActionListener(e -> registrarAdicional());
-        modificar.addActionListener(e -> modificarAdicional());
-        eliminar.addActionListener(e -> eliminarAdicional());
-        actualizar.addActionListener(e -> actualizarTablaAdicionales());
+        registrar.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                registrarAdicional();
+            }
+        });
+        modificar.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                modificarAdicional();
+            }
+        });
+        eliminar.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                eliminarAdicional();
+            }
+        });
+        actualizar.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                actualizarTablaAdicionales();
+            }
+        });
         botones.add(registrar);
         botones.add(modificar);
         botones.add(eliminar);
@@ -70,10 +137,30 @@ public class VentanaAdicionales extends JFrame {
         JButton modificar = new JButton("Modificar");
         JButton eliminar = new JButton("Eliminar");
         JButton actualizar = new JButton("Actualizar tabla");
-        registrar.addActionListener(e -> registrarPaquete());
-        modificar.addActionListener(e -> modificarPaquete());
-        eliminar.addActionListener(e -> eliminarPaquete());
-        actualizar.addActionListener(e -> actualizarTablaPaquetes());
+        registrar.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                registrarPaquete();
+            }
+        });
+        modificar.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                modificarPaquete();
+            }
+        });
+        eliminar.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                eliminarPaquete();
+            }
+        });
+        actualizar.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                actualizarTablaPaquetes();
+            }
+        });
         botones.add(registrar);
         botones.add(modificar);
         botones.add(eliminar);
@@ -98,16 +185,18 @@ public class VentanaAdicionales extends JFrame {
             String proj = proyecto.getText().trim();
             double pre = Double.parseDouble(precio.getText().trim());
             int cant = Integer.parseInt(cantidad.getText().trim());
-            if (cod.isEmpty() || nom.isEmpty() || proj.isEmpty() || pre < 0 || cant < 0) {
+            if (cod.isEmpty() || nom.isEmpty() || proj.isEmpty() || !Double.isFinite(pre) || pre < 0 || cant < 0) {
                 throw new IllegalArgumentException("Revise los campos: no deben estar vacíos ni contener valores negativos.");
             }
+            if (!existeProyecto(proj)) throw new IllegalArgumentException("El proyecto no existe.");
             if (buscarAdicional(cod, proj) != -1) {
                 throw new IllegalArgumentException("Ya existe un adicional con ese código en este proyecto.");
             }
             if (cantidadAdicionales == adicionales.length) {
                 ampliarAdicionales();
             }
-            adicionales[cantidadAdicionales++] = new Adicional(cod, nom, pre, cant, proj);
+            adicionales[cantidadAdicionales] = new Adicional(cod, nom, pre, cant, proj);
+            cantidadAdicionales++;
             actualizarTablaAdicionales();
         } catch (NumberFormatException ex) {
             mostrarError("Precio o cantidad no válidos.");
@@ -133,7 +222,7 @@ public class VentanaAdicionales extends JFrame {
         try {
             double p = Double.parseDouble(precio.getText().trim());
             int c = Integer.parseInt(cantidad.getText().trim());
-            if (nombre.getText().trim().isEmpty() || p < 0 || c < 0) {
+            if (nombre.getText().trim().isEmpty() || !Double.isFinite(p) || p < 0 || c < 0) {
                 throw new IllegalArgumentException("Nombre obligatorio y valores no negativos.");
             }
             a.setNombre(nombre.getText().trim());
@@ -155,6 +244,7 @@ public class VentanaAdicionales extends JFrame {
             return;
         }
         Adicional a = adicionales[fila];
+        if (a.getCantidadReservada() > 0) { mostrarError("El adicional pertenece a una venta."); return; }
         for (int i = 0; i < cantidadPaquetes; i++) {
             if (paquetes[i].contieneAdicional(a)) {
                 mostrarError("No se puede eliminar: el adicional está incluido en un paquete.");
@@ -167,7 +257,8 @@ public class VentanaAdicionales extends JFrame {
         for (int i = fila; i < cantidadAdicionales - 1; i++) {
             adicionales[i] = adicionales[i + 1];
         }
-        adicionales[--cantidadAdicionales] = null;
+        cantidadAdicionales--;
+        adicionales[cantidadAdicionales] = null;
         actualizarTablaAdicionales();
     }
 
@@ -182,9 +273,10 @@ public class VentanaAdicionales extends JFrame {
         try {
             String nom = nombre.getText().trim(), proj = proyecto.getText().trim();
             double p = Double.parseDouble(precio.getText().trim());
-            if (nom.isEmpty() || proj.isEmpty() || p < 0) {
+            if (nom.isEmpty() || proj.isEmpty() || !Double.isFinite(p) || p < 0) {
                 throw new IllegalArgumentException("Nombre/proyecto obligatorios y precio no negativo.");
             }
+            if (!existeProyecto(proj)) throw new IllegalArgumentException("El proyecto no existe.");
             Adicional[] seleccionados = seleccionarAdicionales(proj);
             if (seleccionados == null) {
                 return;
@@ -192,7 +284,8 @@ public class VentanaAdicionales extends JFrame {
             if (cantidadPaquetes == paquetes.length) {
                 ampliarPaquetes();
             }
-            paquetes[cantidadPaquetes++] = new PaquetePromocional(nom, proj, seleccionados, p);
+            paquetes[cantidadPaquetes] = new PaquetePromocional(nom, proj, seleccionados, p);
+            cantidadPaquetes++;
             actualizarTablaPaquetes();
         } catch (NumberFormatException ex) {
             mostrarError("Precio promocional no válido.");
@@ -233,9 +326,18 @@ public class VentanaAdicionales extends JFrame {
             mostrarError("Seleccione al menos un adicional.");
             return null;
         }
-        Adicional[] seleccion = new Adicional[indices.length];
+        Adicional[] seleccion = new Adicional[20];
+        int n = 0;
         for (int i = 0; i < indices.length; i++) {
-            seleccion[i] = referencias[indices[i]];
+            Adicional a = referencias[indices[i]];
+            String texto = JOptionPane.showInputDialog(this, "Cantidad de " + a.getNombre() + " en el paquete:", "1");
+            if (texto == null) return null;
+            int cantidad = Integer.parseInt(texto);
+            if (cantidad <= 0 || n + cantidad > seleccion.length) {
+                mostrarError("Un paquete debe contener de 1 a 20 productos.");
+                return null;
+            }
+            for (int j = 0; j < cantidad; j++) seleccion[n++] = a;
         }
         return seleccion;
     }
@@ -255,11 +357,17 @@ public class VentanaAdicionales extends JFrame {
         }
         try {
             double valor = Double.parseDouble(precio.getText().trim());
-            if (nombre.getText().trim().isEmpty() || valor < 0) {
+            if (nombre.getText().trim().isEmpty() || !Double.isFinite(valor) || valor < 0) {
                 throw new IllegalArgumentException("Nombre obligatorio y precio no negativo.");
             }
-            p.setNombre(nombre.getText().trim());
-            p.setPrecioPromocional(valor);
+            if (JOptionPane.showConfirmDialog(this, "Cambiar tambien los adicionales incluidos?", "Paquete", JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION) {
+                Adicional[] seleccion = seleccionarAdicionales(p.getCodigoProyecto());
+                if (seleccion == null) return;
+                paquetes[fila] = new PaquetePromocional(nombre.getText().trim(), p.getCodigoProyecto(), seleccion, valor);
+            } else {
+                p.setNombre(nombre.getText().trim());
+                p.setPrecioPromocional(valor);
+            }
             actualizarTablaPaquetes();
         } catch (NumberFormatException ex) {
             mostrarError("Precio promocional no válido.");
@@ -280,7 +388,8 @@ public class VentanaAdicionales extends JFrame {
         for (int i = fila; i < cantidadPaquetes - 1; i++) {
             paquetes[i] = paquetes[i + 1];
         }
-        paquetes[--cantidadPaquetes] = null;
+        cantidadPaquetes--;
+        paquetes[cantidadPaquetes] = null;
         actualizarTablaPaquetes();
     }
 
@@ -311,13 +420,17 @@ public class VentanaAdicionales extends JFrame {
 
     private void ampliarAdicionales() {
         Adicional[] nuevo = new Adicional[adicionales.length * 2];
-        System.arraycopy(adicionales, 0, nuevo, 0, adicionales.length);
+        for (int i = 0; i < adicionales.length; i++) {
+            nuevo[i] = adicionales[i];
+        }
         adicionales = nuevo;
     }
 
     private void ampliarPaquetes() {
         PaquetePromocional[] nuevo = new PaquetePromocional[paquetes.length * 2];
-        System.arraycopy(paquetes, 0, nuevo, 0, paquetes.length);
+        for (int i = 0; i < paquetes.length; i++) {
+            nuevo[i] = paquetes[i];
+        }
         paquetes = nuevo;
     }
 

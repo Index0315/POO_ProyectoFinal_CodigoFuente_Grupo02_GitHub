@@ -1,5 +1,9 @@
 package proyectosdepartamentos;
 
+import javax.swing.event.ListSelectionEvent;
+import javax.swing.event.ListSelectionListener;
+import java.awt.event.ActionEvent;
+import java.awt.event.ActionListener;
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
@@ -15,6 +19,82 @@ public class VentanaProyectos extends JFrame {
     private JTable tablaUnidades;
     private int[] indicesUnidadesMostradas = new int[200];
     private int cantidadUnidadesMostradas = 0;
+    private JComboBox<String> filtroTorre = new JComboBox<>();
+    private JComboBox<String> filtroPiso = new JComboBox<>();
+    private boolean cargandoFiltros;
+    private boolean soloDisponibles;
+    private ventas.VentanaVentas ventas;
+    private adicionales.VentanaAdicionales adicionales;
+    private avanceobra.GestorAvanceObra avance;
+    private personal.GestionEmpleados personal;
+
+    public void setFuentes(ventas.VentanaVentas ventas, adicionales.VentanaAdicionales adicionales,
+            avanceobra.GestorAvanceObra avance, personal.GestionEmpleados personal) {
+        this.ventas = ventas;
+        this.adicionales = adicionales;
+        this.avance = avance;
+        this.personal = personal;
+    }
+
+    private boolean proyectoTieneRegistros(String codigo) {
+        if (ventas != null && ventas.proyectoEnVenta(codigo)) {
+            return true;
+        }
+        if (adicionales != null && (adicionales.getAdicionales(codigo).length > 0
+                || adicionales.getPaquetes(codigo).length > 0)) {
+            return true;
+        }
+        if (avance != null) {
+            for (int i = 0; i < avance.getCantidadTorres(); i++) {
+                if (avance.getTorres()[i].getProyecto().equalsIgnoreCase(codigo)) {
+                    return true;
+                }
+            }
+        }
+        if (personal != null) {
+            for (int i = 0; i < personal.getCantidad(); i++) {
+                if (personal.getEmpleados()[i].getProyecto().equalsIgnoreCase(codigo)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private boolean ultimaUnidadConAvance(Proyecto proyecto, Unidad unidad) {
+        if (avance == null || avance.buscarTorre(proyecto.getCodigo(), unidad.getTorre()) == null) {
+            return false;
+        }
+        for (int i = 0; i < proyecto.getCantidadUnidades(); i++) {
+            Unidad otra = proyecto.getUnidades()[i];
+            if (otra != unidad && otra.getTorre().equalsIgnoreCase(unidad.getTorre())) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private void cargarFiltros() {
+        cargandoFiltros = true;
+        filtroTorre.removeAllItems();
+        filtroPiso.removeAllItems();
+        filtroTorre.addItem("Todas");
+        filtroPiso.addItem("Todos");
+        Proyecto p = proyectoSeleccionado();
+        if (p != null) {
+            for (int i = 0; i < p.getCantidadUnidades(); i++) {
+                String torre = p.getUnidades()[i].getTorre();
+                boolean existe = false;
+                for (int j = 1; j < filtroTorre.getItemCount(); j++) {
+                    if (filtroTorre.getItemAt(j).equalsIgnoreCase(torre)) existe = true;
+                }
+                if (!existe) filtroTorre.addItem(torre);
+            }
+            for (int i = 1; i <= p.getPisosPorTorre(); i++) filtroPiso.addItem(String.valueOf(i));
+        }
+        cargandoFiltros = false;
+    }
+
 
     public VentanaProyectos() {
         setTitle("Gestión de proyectos y departamentos");
@@ -26,11 +106,15 @@ public class VentanaProyectos extends JFrame {
 
     public Proyecto[] getProyectos() {
         Proyecto[] copia = new Proyecto[cantidadProyectos];
-        System.arraycopy(proyectos, 0, copia, 0, cantidadProyectos);
+        for (int i = 0; i < cantidadProyectos; i++) {
+            copia[i] = proyectos[i];
+        }
         return copia;
     }
 
-    public int getCantidadProyectos() { return cantidadProyectos; }
+    public int getCantidadProyectos() {
+        return cantidadProyectos;
+    }
     public Proyecto buscarProyectoDeUnidad(Unidad unidad) {
         for (int i = 0; i < cantidadProyectos; i++) if (proyectos[i].buscarUnidad(unidad.getCodigo()) == unidad) return proyectos[i];
         return null;
@@ -42,10 +126,34 @@ public class VentanaProyectos extends JFrame {
         titulo.setFont(new Font("Arial", Font.BOLD, 20));
         add(titulo, BorderLayout.NORTH);
 
-        modeloProyectos = new DefaultTableModel(new String[]{"Código", "Proyecto", "Distrito", "Torres", "Pisos", "Entrega"}, 0);
+        modeloProyectos = new DefaultTableModel(new String[]{"Código", "Proyecto", "Distrito", "Torres", "Pisos", "Entrega"}, 0) {
+            public boolean isCellEditable(int fila, int columna) {
+                return false;
+            }
+        };
         tablaProyectos = new JTable(modeloProyectos);
-        modeloUnidades = new DefaultTableModel(new String[]{"Código", "Torre", "Piso", "Tipo", "Área techada", "Área libre", "Dorm.", "Vista", "Precio", "Estado"}, 0);
+        modeloUnidades = new DefaultTableModel(new String[]{"Código", "Torre", "Piso", "Tipo", "Área techada", "Área libre", "Dorm.", "Vista", "Precio", "Estado"}, 0) {
+            public boolean isCellEditable(int fila, int columna) {
+                return false;
+            }
+        };
         tablaUnidades = new JTable(modeloUnidades);
+        // Colores en la columna Estado; no cambian los datos de la unidad.
+        tablaUnidades.getColumnModel().getColumn(9).setCellRenderer(new javax.swing.table.DefaultTableCellRenderer() {
+            public Component getTableCellRendererComponent(JTable tabla, Object valor,
+                    boolean seleccionado, boolean foco, int fila, int columna) {
+                Component celda = super.getTableCellRendererComponent(tabla, valor, seleccionado, foco, fila, columna);
+                if (!seleccionado) {
+                    celda.setForeground(Color.BLACK);
+                    celda.setBackground(Color.WHITE);
+                    if ("Disponible".equals(valor)) celda.setBackground(new Color(190, 235, 195));
+                    if ("Separada".equals(valor)) celda.setBackground(new Color(255, 235, 160));
+                    if ("Vendida".equals(valor)) celda.setBackground(new Color(250, 185, 185));
+                    if ("Entregada".equals(valor)) celda.setBackground(new Color(185, 215, 250));
+                }
+                return celda;
+            }
+        });
 
         JPanel centro = new JPanel(new GridLayout(2, 1, 5, 5));
         centro.add(new JScrollPane(tablaProyectos));
@@ -72,23 +180,86 @@ public class VentanaProyectos extends JFrame {
         botonesUnidad.add(btnVerDisponibles);
         botonesUnidad.add(btnVerTodas);
 
-        JPanel inferior = new JPanel(new GridLayout(2, 1));
+        JPanel filtros = new JPanel(new FlowLayout(FlowLayout.LEFT));
+        filtros.add(new JLabel("Torre:"));
+        filtros.add(filtroTorre);
+        filtros.add(new JLabel("Piso:"));
+        filtros.add(filtroPiso);
+        JPanel inferior = new JPanel(new GridLayout(3, 1));
+        inferior.add(filtros);
         inferior.add(botonesProyecto);
         inferior.add(botonesUnidad);
         add(inferior, BorderLayout.SOUTH);
 
-        btnNuevoProyecto.addActionListener(e -> registrarProyecto());
-        btnEditarProyecto.addActionListener(e -> modificarProyecto());
-        btnEliminarProyecto.addActionListener(e -> eliminarProyecto());
-        btnNuevaUnidad.addActionListener(e -> registrarUnidad());
-        btnEditarUnidad.addActionListener(e -> modificarUnidad());
-        btnEliminarUnidad.addActionListener(e -> eliminarUnidad());
-        btnVerDisponibles.addActionListener(e -> mostrarDisponibles());
-        btnVerTodas.addActionListener(e -> actualizarTablaUnidades(false));
-
-        tablaProyectos.getSelectionModel().addListSelectionListener(e -> {
-            if (!e.getValueIsAdjusting()) {
+        btnNuevoProyecto.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                registrarProyecto();
+            }
+        });
+        btnEditarProyecto.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                modificarProyecto();
+            }
+        });
+        btnEliminarProyecto.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                eliminarProyecto();
+            }
+        });
+        btnNuevaUnidad.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                registrarUnidad();
+            }
+        });
+        btnEditarUnidad.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                modificarUnidad();
+            }
+        });
+        btnEliminarUnidad.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                eliminarUnidad();
+            }
+        });
+        btnVerDisponibles.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                mostrarDisponibles();
+            }
+        });
+        btnVerTodas.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
                 actualizarTablaUnidades(false);
+            }
+        });
+
+        filtroTorre.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                if (!cargandoFiltros) actualizarTablaUnidades(soloDisponibles);
+            }
+        });
+        filtroPiso.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                if (!cargandoFiltros) actualizarTablaUnidades(soloDisponibles);
+            }
+        });
+        cargarFiltros();
+        tablaProyectos.getSelectionModel().addListSelectionListener(new ListSelectionListener() {
+            @Override
+            public void valueChanged(ListSelectionEvent e) {
+                if (!e.getValueIsAdjusting()) {
+                    cargarFiltros();
+                    actualizarTablaUnidades(false);
+                }
             }
         });
     }
@@ -112,7 +283,7 @@ public class VentanaProyectos extends JFrame {
         JTextField distrito = new JTextField();
         JTextField torres = new JTextField();
         JTextField pisos = new JTextField();
-        JTextField entrega = new JTextField("dd/mm/aaaa");
+        JTextField entrega = new JTextField("AAAA-MM-DD");
         Object[] campos = {"Código", codigo, "Nombre del condominio", nombre, "Dirección", direccion,
             "Distrito", distrito, "Cantidad de torres", torres, "Pisos por torre", pisos, "Fecha estimada de entrega", entrega};
         if (JOptionPane.showConfirmDialog(this, campos, "Registrar proyecto", JOptionPane.OK_CANCEL_OPTION) == JOptionPane.OK_OPTION) {
@@ -122,6 +293,10 @@ public class VentanaProyectos extends JFrame {
                 }
                 validarTexto(codigo.getText(), "Código");
                 validarTexto(nombre.getText(), "Nombre");
+                validarTexto(direccion.getText(), "Direccion");
+                validarTexto(distrito.getText(), "Distrito");
+                validarTexto(entrega.getText(), "Fecha estimada");
+                java.time.LocalDate.parse(entrega.getText().trim());
                 int nTorres = Integer.parseInt(torres.getText());
                 int nPisos = Integer.parseInt(pisos.getText());
                 if (nTorres <= 0 || nPisos <= 0) {
@@ -160,6 +335,18 @@ public class VentanaProyectos extends JFrame {
                 if (nTorres <= 0 || nPisos <= 0) {
                     throw new Exception("Torres y pisos deben ser mayores que cero.");
                 }
+                validarTexto(nombre.getText(), "Nombre");
+                validarTexto(direccion.getText(), "Direccion");
+                validarTexto(distrito.getText(), "Distrito");
+                java.time.LocalDate.parse(entrega.getText().trim());
+                for (int i = 0; i < p.getCantidadUnidades(); i++) {
+                    if (p.getUnidades()[i].getPiso() > nPisos) {
+                        throw new Exception("Hay unidades registradas en pisos superiores.");
+                    }
+                }
+                if (nTorres < p.contarTorres(null)) {
+                    throw new Exception("No puede reducir las torres por debajo de las registradas.");
+                }
                 p.setNombre(nombre.getText().trim());
                 p.setDireccion(direccion.getText().trim());
                 p.setDistrito(distrito.getText().trim());
@@ -178,6 +365,17 @@ public class VentanaProyectos extends JFrame {
         if (fila < 0) {
             mensajeError("Selecciona un proyecto.");
             return;
+        }
+        Proyecto proyecto = proyectos[fila];
+        if (proyectoTieneRegistros(proyecto.getCodigo())) {
+            mensajeError("El proyecto tiene ventas, adicionales, obra o ingenieros asociados.");
+            return;
+        }
+        for (int i = 0; i < proyecto.getCantidadUnidades(); i++) {
+            if (!proyecto.getUnidades()[i].getEstado().equals("Disponible")) {
+                mensajeError("El proyecto tiene unidades comprometidas en ventas.");
+                return;
+            }
         }
         int respuesta = JOptionPane.showConfirmDialog(this, "¿Eliminar el proyecto seleccionado y sus departamentos?", "Confirmar", JOptionPane.YES_NO_OPTION);
         if (respuesta == JOptionPane.YES_OPTION) {
@@ -200,9 +398,10 @@ public class VentanaProyectos extends JFrame {
         Unidad nueva = formularioUnidad(null);
         if (nueva != null) {
             if (p.agregarUnidad(nueva)) {
+                cargarFiltros();
                 actualizarTablaUnidades(false);
             } else {
-                mensajeError("Código repetido en este proyecto o límite de departamentos alcanzado.");
+                mensajeError("Código repetido, torre/piso inválido o límite de departamentos alcanzado.");
             }
         }
     }
@@ -215,39 +414,60 @@ public class VentanaProyectos extends JFrame {
             return;
         }
         Unidad actual = p.getUnidades()[indicesUnidadesMostradas[fila]];
+        if (!actual.getEstado().equals("Disponible") || (ventas != null && ventas.unidadEnVenta(actual))) {
+            mensajeError("No modifique unidades comprometidas en una venta.");
+            return;
+        }
         Unidad editada = formularioUnidad(actual);
         if (editada != null) {
             if (!editada.getCodigo().equalsIgnoreCase(actual.getCodigo()) && p.buscarUnidad(editada.getCodigo()) != null) {
                 mensajeError("Ya existe un departamento con ese código en este proyecto.");
                 return;
             }
+            if (!editada.getTorre().equalsIgnoreCase(actual.getTorre()) && ultimaUnidadConAvance(p, actual)) {
+                mensajeError("La torre tiene avance registrado y debe conservar al menos una unidad.");
+                return;
+            }
             p.getUnidades()[indicesUnidadesMostradas[fila]] = editada;
+            cargarFiltros();
             actualizarTablaUnidades(false);
         }
     }
 
     private Unidad formularioUnidad(Unidad u) {
-        JTextField codigo = new JTextField(u == null ? "" : u.getCodigo());
-        JTextField torre = new JTextField(u == null ? "A" : u.getTorre());
-        JTextField piso = new JTextField(u == null ? "1" : String.valueOf(u.getPiso()));
-        JTextField areaTechada = new JTextField(u == null ? "" : String.valueOf(u.getAreaTechada()));
-        JTextField areaLibre = new JTextField(u == null ? "0" : String.valueOf(u.getAreaLibre()));
-        JTextField dormitorios = new JTextField(u == null ? "1" : String.valueOf(u.getDormitorios()));
+        JTextField codigo = new JTextField("");
+        JTextField torre = new JTextField("A");
+        JTextField piso = new JTextField("1");
+        JTextField areaTechada = new JTextField("");
+        JTextField areaLibre = new JTextField("0");
+        JTextField dormitorios = new JTextField("1");
         JComboBox<String> vista = new JComboBox<>(new String[]{"Exterior", "Interior"});
         if (u != null) {
             vista.setSelectedItem(u.getVista());
         }
-        JTextField precioBase = new JTextField(u == null ? "" : String.valueOf(u.getPrecioBaseM2()));
+        JTextField precioBase = new JTextField("");
         JComboBox<String> tipo = new JComboBox<>(new String[]{"Flat", "Dúplex", "Penthouse"});
         JComboBox<String> estado = new JComboBox<>(new String[]{"Disponible", "Separada", "Vendida", "Entregada"});
         if (u != null) {
             tipo.setSelectedItem(u.getTipo());
             estado.setSelectedItem(u.getEstado());
         }
+        estado.setEnabled(false);
+        String titulo = "Registrar departamento";
+        if (u != null) {
+            titulo = "Modificar departamento";
+            codigo.setText(u.getCodigo());
+            torre.setText(u.getTorre());
+            piso.setText(String.valueOf(u.getPiso()));
+            areaTechada.setText(String.valueOf(u.getAreaTechada()));
+            areaLibre.setText(String.valueOf(u.getAreaLibre()));
+            dormitorios.setText(String.valueOf(u.getDormitorios()));
+            precioBase.setText(String.valueOf(u.getPrecioBaseM2()));
+        }
         Object[] campos = {"Código de departamento", codigo, "Torre", torre, "Piso", piso, "Área techada (m²)", areaTechada,
             "Área libre / terraza (m²)", areaLibre, "Dormitorios", dormitorios, "Vista", vista, "Precio base por m²", precioBase,
             "Tipo", tipo, "Estado", estado};
-        if (JOptionPane.showConfirmDialog(this, campos, u == null ? "Registrar departamento" : "Modificar departamento", JOptionPane.OK_CANCEL_OPTION) != JOptionPane.OK_OPTION) {
+        if (JOptionPane.showConfirmDialog(this, campos, titulo, JOptionPane.OK_CANCEL_OPTION) != JOptionPane.OK_OPTION) {
             return null;
         }
         try {
@@ -258,8 +478,13 @@ public class VentanaProyectos extends JFrame {
             double aTech = Double.parseDouble(areaTechada.getText());
             double aLibre = Double.parseDouble(areaLibre.getText());
             double pBase = Double.parseDouble(precioBase.getText());
-            if (nPiso <= 0 || nDorm < 0 || aTech <= 0 || aLibre < 0 || pBase <= 0) {
+            if (nPiso <= 0 || nPiso > proyectoSeleccionado().getPisosPorTorre() || nDorm < 0
+                    || !Double.isFinite(aTech) || !Double.isFinite(aLibre) || !Double.isFinite(pBase)
+                    || aTech <= 0 || aLibre < 0 || pBase <= 0) {
                 throw new Exception("Verifica que piso, áreas y precio sean válidos.");
+            }
+            if (!proyectoSeleccionado().puedeUsarTorre(torre.getText().trim(), u)) {
+                throw new Exception("La cantidad de torres supera el máximo del proyecto.");
             }
             String est = String.valueOf(estado.getSelectedItem());
             String v = String.valueOf(vista.getSelectedItem());
@@ -284,11 +509,26 @@ public class VentanaProyectos extends JFrame {
             mensajeError("Selecciona un departamento.");
             return;
         }
-        String codigo = p.getUnidades()[indicesUnidadesMostradas[fila]].getCodigo();
+        Unidad unidad = p.getUnidades()[indicesUnidadesMostradas[fila]];
+        if (!unidad.getEstado().equals("Disponible") || (ventas != null && ventas.unidadEnVenta(unidad))) {
+            mensajeError("No elimine unidades comprometidas en una venta.");
+            return;
+        }
+        if (ultimaUnidadConAvance(p, unidad)) {
+            mensajeError("No elimine la última unidad de una torre con avance registrado.");
+            return;
+        }
+        String codigo = unidad.getCodigo();
         if (JOptionPane.showConfirmDialog(this, "¿Eliminar el departamento " + codigo + "?", "Confirmar", JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION) {
             p.eliminarUnidad(codigo);
+            cargarFiltros();
             actualizarTablaUnidades(false);
         }
+    }
+
+    public void refrescarUnidades() {
+        cargarFiltros();
+        actualizarTablaUnidades(false);
     }
 
     private void mostrarDisponibles() {
@@ -304,6 +544,7 @@ public class VentanaProyectos extends JFrame {
     }
 
     private void actualizarTablaUnidades(boolean soloDisponibles) {
+        this.soloDisponibles = soloDisponibles;
         modeloUnidades.setRowCount(0);
         cantidadUnidadesMostradas = 0;
         Proyecto p = proyectoSeleccionado();
@@ -312,7 +553,11 @@ public class VentanaProyectos extends JFrame {
         }
         for (int i = 0; i < p.getCantidadUnidades(); i++) {
             Unidad u = p.getUnidades()[i];
-            if (!soloDisponibles || u.getEstado().equals("Disponible")) {
+            String torre = (String) filtroTorre.getSelectedItem();
+            String piso = (String) filtroPiso.getSelectedItem();
+            boolean torreCoincide = torre == null || torre.equals("Todas") || torre.equalsIgnoreCase(u.getTorre());
+            boolean pisoCoincide = piso == null || piso.equals("Todos") || piso.equals(String.valueOf(u.getPiso()));
+            if (torreCoincide && pisoCoincide && (!soloDisponibles || u.getEstado().equals("Disponible"))) {
                 indicesUnidadesMostradas[cantidadUnidadesMostradas] = i;
                 cantidadUnidadesMostradas++;
                 modeloUnidades.addRow(new Object[]{u.getCodigo(), u.getTorre(), u.getPiso(), u.getTipo(), u.getAreaTechada(), u.getAreaLibre(),

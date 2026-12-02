@@ -1,5 +1,8 @@
 package clientes;
 
+import java.awt.event.ActionEvent;
+import java.awt.event.ActionListener;
+import utilitario.Validaciones;
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
@@ -11,6 +14,11 @@ public class VentanaClientes extends JFrame {
     private JTextField txtBuscar = new JTextField(18);
     private DefaultTableModel modelo;
     private JTable tabla;
+    private ventas.VentanaVentas ventas;
+
+    public void setVentas(ventas.VentanaVentas ventas) {
+        this.ventas = ventas;
+    }
 
     public VentanaClientes() {
         setTitle("Gestión de Clientes");
@@ -31,10 +39,18 @@ public class VentanaClientes extends JFrame {
         JButton btnMostrar = new JButton("Mostrar todos");
         superior.add(btnBuscar);
         superior.add(btnMostrar);
-        btnBuscar.addActionListener(e -> actualizarTabla(txtBuscar.getText().trim()));
-        btnMostrar.addActionListener(e -> {
-            txtBuscar.setText("");
-            actualizarTabla("");
+        btnBuscar.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                actualizarTabla(txtBuscar.getText().trim());
+            }
+        });
+        btnMostrar.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                txtBuscar.setText("");
+                actualizarTabla("");
+            }
         });
 
         modelo = new DefaultTableModel(new Object[]{"DNI", "Nombres", "Apellidos", "Estado civil", "Cónyuge", "Teléfono", "Correo", "Ingreso familiar", "Modalidad"}, 0) {
@@ -60,15 +76,33 @@ public class VentanaClientes extends JFrame {
         botones.add(btnEditar);
         botones.add(btnEliminar);
         botones.add(btnDetalle);
-        btnRegistrar.addActionListener(e -> formulario(null));
-        btnEditar.addActionListener(e -> {
-            Cliente c = seleccionado();
-            if (c != null) {
-                formulario(c);
+        btnRegistrar.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                formulario(null);
             }
         });
-        btnEliminar.addActionListener(e -> eliminarSeleccionado());
-        btnDetalle.addActionListener(e -> mostrarCondiciones());
+        btnEditar.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                Cliente c = seleccionado();
+                if (c != null) {
+                    formulario(c);
+                }
+            }
+        });
+        btnEliminar.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                eliminarSeleccionado();
+            }
+        });
+        btnDetalle.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                mostrarCondiciones();
+            }
+        });
 
         panel.add(superior, BorderLayout.NORTH);
         panel.add(scroll, BorderLayout.CENTER);
@@ -78,11 +112,15 @@ public class VentanaClientes extends JFrame {
 
     public Cliente[] getClientes() {
         Cliente[] copia = new Cliente[cantidad];
-        System.arraycopy(clientes, 0, copia, 0, cantidad);
+        for (int i = 0; i < cantidad; i++) {
+            copia[i] = clientes[i];
+        }
         return copia;
     }
 
-    public int getCantidadClientes() { return cantidad; }
+    public int getCantidadClientes() {
+        return cantidad;
+    }
 
     private Cliente seleccionado() {
         int fila = tabla.getSelectedRow();
@@ -104,18 +142,18 @@ public class VentanaClientes extends JFrame {
     }
 
     private void formulario(Cliente existente) {
-        JTextField dni = new JTextField(existente == null ? "" : existente.getDni());
-        JTextField nombres = new JTextField(existente == null ? "" : existente.getNombres());
-        JTextField apellidos = new JTextField(existente == null ? "" : existente.getApellidos());
+        JTextField dni = new JTextField("");
+        JTextField nombres = new JTextField("");
+        JTextField apellidos = new JTextField("");
         JComboBox<String> estado = new JComboBox<>(new String[]{"Soltero", "Casado", "Conviviente", "Divorciado", "Viudo"});
         if (existente != null) {
             estado.setSelectedItem(existente.getEstadoCivil());
         }
-        JTextField nomConyuge = new JTextField(existente == null ? "" : existente.getNombresConyuge());
-        JTextField dniConyuge = new JTextField(existente == null ? "" : existente.getDniConyuge());
-        JTextField telefono = new JTextField(existente == null ? "" : existente.getTelefono());
-        JTextField correo = new JTextField(existente == null ? "" : existente.getCorreo());
-        JTextField ingreso = new JTextField(existente == null ? "" : String.valueOf(existente.getIngresoMensualFamiliar()));
+        JTextField nomConyuge = new JTextField("");
+        JTextField dniConyuge = new JTextField("");
+        JTextField telefono = new JTextField("");
+        JTextField correo = new JTextField("");
+        JTextField ingreso = new JTextField("");
         JComboBox<String> modalidad = new JComboBox<>(new String[]{"Contado", "Crédito Hipotecario", "Crédito Mivivienda"});
         if (existente != null) {
             modalidad.setSelectedItem(existente.getModalidad().getNombre());
@@ -143,7 +181,23 @@ public class VentanaClientes extends JFrame {
         form.add(new JLabel("Modalidad de compra*"));
         form.add(modalidad);
 
-        int opcion = JOptionPane.showConfirmDialog(this, form, existente == null ? "Registrar cliente" : "Modificar cliente", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
+        String titulo = "Registrar cliente";
+        if (existente != null) {
+            titulo = "Modificar cliente";
+            dni.setText(existente.getDni());
+            if (ventas != null && ventas.clienteEnVenta(existente)) {
+                // El DNI identifica al cliente en sus contratos.
+                dni.setEditable(false);
+            }
+            nombres.setText(existente.getNombres());
+            apellidos.setText(existente.getApellidos());
+            nomConyuge.setText(existente.getNombresConyuge());
+            dniConyuge.setText(existente.getDniConyuge());
+            telefono.setText(existente.getTelefono());
+            correo.setText(existente.getCorreo());
+            ingreso.setText(String.valueOf(existente.getIngresoMensualFamiliar()));
+        }
+        int opcion = JOptionPane.showConfirmDialog(this, form, titulo, JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
         if (opcion != JOptionPane.OK_OPTION) {
             return;
         }
@@ -158,7 +212,7 @@ public class VentanaClientes extends JFrame {
             return;
         }
 
-        if (!d.matches("\\d{8}")) {
+        if (!Validaciones.tieneDigitos(d, 8)) {
             JOptionPane.showMessageDialog(this, "El DNI debe tener exactamente 8 dígitos.");
             return;
         }
@@ -166,15 +220,15 @@ public class VentanaClientes extends JFrame {
             JOptionPane.showMessageDialog(this, "Completa todos los campos obligatorios (*).");
             return;
         }
-        if (!em.matches("[^@\\s]+@[^@\\s]+\\.[^@\\s]+")) {
+        if (!Validaciones.correoValido(em)) {
             JOptionPane.showMessageDialog(this, "Ingresa un correo válido.");
             return;
         }
-        if (ing <= 0) {
+        if (!Double.isFinite(ing) || ing <= 0) {
             JOptionPane.showMessageDialog(this, "El ingreso familiar debe ser mayor a cero.");
             return;
         }
-        if (ec.equals("Casado") && (nc.isEmpty() || !dc.matches("\\d{8}"))) {
+        if (ec.equals("Casado") && (nc.isEmpty() || !Validaciones.tieneDigitos(dc, 8))) {
             JOptionPane.showMessageDialog(this, "Para estado civil Casado, registra nombres y DNI del cónyuge (8 dígitos).");
             return;
         }
@@ -189,7 +243,8 @@ public class VentanaClientes extends JFrame {
             if (cantidad == clientes.length) {
                 clientes = ampliar(clientes);
             }
-            clientes[cantidad++] = new Cliente(d, n, a, ec, nc, dc, t, em, ing, m);
+            clientes[cantidad] = new Cliente(d, n, a, ec, nc, dc, t, em, ing, m);
+            cantidad++;
             JOptionPane.showMessageDialog(this, "Cliente registrado correctamente.");
         } else {
             existente.setDni(d);
@@ -230,6 +285,10 @@ public class VentanaClientes extends JFrame {
         if (c == null) {
             return;
         }
+        if (ventas != null && ventas.clienteEnVenta(c)) {
+            JOptionPane.showMessageDialog(this, "No se puede eliminar un cliente con contratos registrados.");
+            return;
+        }
         int confirmar = JOptionPane.showConfirmDialog(this, "¿Eliminar a " + c.nombreCompleto() + "?", "Confirmar eliminación", JOptionPane.YES_NO_OPTION);
         if (confirmar != JOptionPane.YES_OPTION) {
             return;
@@ -245,7 +304,8 @@ public class VentanaClientes extends JFrame {
             for (int i = indice; i < cantidad - 1; i++) {
                 clientes[i] = clientes[i + 1];
             }
-            clientes[--cantidad] = null;
+            cantidad--;
+            clientes[cantidad] = null;
         }
         actualizarTabla(txtBuscar.getText().trim());
     }
