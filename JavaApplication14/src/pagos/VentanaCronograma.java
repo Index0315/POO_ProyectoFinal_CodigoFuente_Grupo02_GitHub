@@ -1,12 +1,13 @@
 package pagos;
 
+import java.awt.event.ActionEvent;
+import java.awt.event.ActionListener;
 import ventas.Venta;
 import ventas.Cuota;
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
 import java.time.LocalDate;
-import java.text.NumberFormat;
 
 public class VentanaCronograma extends JFrame {
 
@@ -41,7 +42,7 @@ public class VentanaCronograma extends JFrame {
         arriba.add(btnPagar);
         arriba.add(btnActualizar);
         add(arriba, BorderLayout.NORTH);
-        modelo = new DefaultTableModel(new Object[]{"Cuota", "Vencimiento", "Monto", "Pagado", "Pendiente", "Estado"}, 0) {
+        modelo = new DefaultTableModel(new Object[]{"Cuota", "Vencimiento", "Monto", "Pagado", "Pendiente", "Interes", "Estado"}, 0) {
             public boolean isCellEditable(int r, int c) {
                 return false;
             }
@@ -51,12 +52,25 @@ public class VentanaCronograma extends JFrame {
         lblResumen = new JLabel("Ingrese un número de contrato para consultar sus cuotas.");
         lblResumen.setBorder(BorderFactory.createEmptyBorder(8, 10, 8, 10));
         add(lblResumen, BorderLayout.SOUTH);
-        btnConsultar.addActionListener(e -> consultar());
-        btnPagar.addActionListener(e -> pagar());
-        btnActualizar.addActionListener(e -> {
-            gestor.actualizarEstados(LocalDate.now());
-            consultar();
-            JOptionPane.showMessageDialog(this, "Estados de ventas actualizados.");
+        btnConsultar.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                consultar();
+            }
+        });
+        btnPagar.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                pagar();
+            }
+        });
+        btnActualizar.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                gestor.actualizarEstados(LocalDate.now());
+                consultar();
+                JOptionPane.showMessageDialog(VentanaCronograma.this, "Estados de ventas actualizados.");
+            }
         });
     }
 
@@ -70,14 +84,30 @@ public class VentanaCronograma extends JFrame {
         }
         venta.actualizarMorosidad(LocalDate.now());
         Cuota[] cuotas = venta.getCronograma();
-        NumberFormat nf = NumberFormat.getCurrencyInstance();
         for (int i = 0; i < venta.getCantidadCronograma(); i++) {
             Cuota c = cuotas[i];
             double pendiente = Math.max(0, c.getMonto() - c.getPagado());
-            String estado = c.isPagada() ? "Pagada" : (c.getFechaVencimiento().isBefore(LocalDate.now()) ? "Vencida" : "Pendiente");
-            modelo.addRow(new Object[]{c.getNumero(), c.getFechaVencimiento(), nf.format(c.getMonto()), nf.format(c.getPagado()), nf.format(pendiente), estado});
+            String estado = "Pendiente";
+            if (c.isPagada()) {
+                estado = "Pagada";
+            } else if (!venta.getEstado().equals("Separada") && c.getFechaVencimiento().isBefore(LocalDate.now())) {
+                estado = "Vencida";
+            }
+            double interes = 0;
+            if (venta.getEstado().equals("Contrato Firmado") || venta.getEstado().equals("En Morosidad")) {
+                interes = c.calcularInteres(LocalDate.now());
+            }
+            if (venta.getEstado().equals("Desistida")) {
+                estado = "Cancelada";
+                pendiente = 0;
+            }
+            modelo.addRow(new Object[]{c.getNumero(), c.getFechaVencimiento(), formatoMonto(c.getMonto()), formatoMonto(c.getPagado()), formatoMonto(pendiente), formatoMonto(interes), estado});
         }
-        lblResumen.setText("Contrato: " + venta.getNumeroContrato() + " | Cliente: " + venta.getCliente().getNombres() + " " + venta.getCliente().getApellidos() + " | Estado: " + venta.getEstado() + " | Saldo: " + nf.format(venta.getSaldo()) + " | Pagado en cuotas: " + nf.format(gestor.calcularTotalPagado(venta)));
+        lblResumen.setText("Contrato: " + venta.getNumeroContrato() + " | Cliente: " + venta.getCliente().getNombres() + " " + venta.getCliente().getApellidos() + " | Estado: " + venta.getEstado() + " | Saldo: " + formatoMonto(venta.getSaldo()) + " | Pagado en cuotas: " + formatoMonto(gestor.calcularTotalPagado(venta)) + " | Interes: " + formatoMonto(venta.interesPendiente()));
+    }
+
+    private String formatoMonto(double monto) {
+        return String.format("S/ %.2f", monto);
     }
 
     private void pagar() {

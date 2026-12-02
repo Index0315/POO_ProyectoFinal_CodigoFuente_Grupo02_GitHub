@@ -9,17 +9,35 @@ import ventas.VentanaVentas;
 public class GestorCronograma {
     private VentanaVentas fuenteVentas;
 
-    public GestorCronograma() { this(null); }
-    public GestorCronograma(VentanaVentas ventas) { fuenteVentas = ventas; }
+    public GestorCronograma() {
+        this(null);
+    }
+    public GestorCronograma(VentanaVentas ventas) {
+        fuenteVentas = ventas;
+    }
 
     public Venta buscarVenta(String contrato) {
-        return fuenteVentas == null ? null : fuenteVentas.buscarContrato(contrato);
+        if (fuenteVentas == null) {
+            return null;
+        }
+        return fuenteVentas.buscarContrato(contrato);
     }
-    public Venta[] getVentas() { return fuenteVentas == null ? new Venta[0] : fuenteVentas.getVentas(); }
-    public int getCantidad() { return getVentas().length; }
+    public Venta[] getVentas() {
+        if (fuenteVentas == null) {
+            return new Venta[0];
+        }
+        return fuenteVentas.getVentas();
+    }
+    public int getCantidad() {
+        return getVentas().length;
+    }
     public boolean registrarPago(String contrato, int numeroCuota, double monto) {
         Venta venta = buscarVenta(contrato);
-        return venta != null && venta.registrarPagoCuota(numeroCuota, monto);
+        if (venta == null || !fuenteVentas.confirmarPago(venta, numeroCuota, monto) || !venta.registrarPagoCuota(numeroCuota, monto)) return false;
+        venta.actualizarMorosidad(LocalDate.now());
+        fuenteVentas.actualizarTabla();
+        fuenteVentas.emitirComprobante(venta, monto, venta.getInteresUltimoPago(), "Pago de cuota " + numeroCuota);
+        return true;
     }
     public void actualizarEstados(LocalDate fecha) {
         Venta[] ventas = getVentas();
