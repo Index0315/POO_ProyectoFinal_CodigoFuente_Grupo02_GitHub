@@ -15,7 +15,7 @@ import proyectosdepartamentos.VentanaProyectos;
  *
  * @author LOQ Lenovo
  */
-public class VentanaEmpleados {
+public class VentanaEmpleados extends JFrame {
     private GestionEmpleados gestion;
     private VentanaProyectos proyectos;
     private Empleado usuarioActual;
