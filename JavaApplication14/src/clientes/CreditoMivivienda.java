@@ -11,7 +11,10 @@ public class CreditoMivivienda implements ModalidadCompra {
     }
 
     public double calcularDescuento(double precio) {
-        return precio <= PRECIO_MAXIMO_REFERENCIAL ? BONO_REFERENCIAL : 0;
+        if (precio <= PRECIO_MAXIMO_REFERENCIAL) {
+            return BONO_REFERENCIAL;
+        }
+        return 0;
     }
 
     public double calcularCuotaInicialMinima(double precio) {

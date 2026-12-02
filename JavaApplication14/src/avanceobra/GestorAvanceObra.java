@@ -18,7 +18,8 @@ public class GestorAvanceObra {
         if (cantidadTorres == torres.length || buscarTorre(proyecto, torre) != null) {
             return false;
         }
-        torres[cantidadTorres++] = new TorreObra(proyecto, torre);
+        torres[cantidadTorres] = new TorreObra(proyecto, torre);
+        cantidadTorres++;
         return true;
     }
 
@@ -43,7 +44,8 @@ public class GestorAvanceObra {
         if (cantidadObservaciones >= observaciones.length) {
             return false;
         }
-        observaciones[cantidadObservaciones++] = new ObservacionGarantia(contrato, cliente, descripcion, fecha);
+        observaciones[cantidadObservaciones] = new ObservacionGarantia(contrato, cliente, descripcion, fecha);
+        cantidadObservaciones++;
         return true;
     }
 

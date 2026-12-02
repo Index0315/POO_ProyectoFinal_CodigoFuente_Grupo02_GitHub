@@ -10,6 +10,11 @@ public class Comprobante {
     private String cliente;
     private String dni;
     private double pago;
+    private double interes;
+
+    public double getInteres() {
+        return interes;
+    }
     private double baseConstruccion;
     private double igv;
     private double total;
@@ -19,6 +24,12 @@ public class Comprobante {
 
     public Comprobante(String numero, String tipo, String contrato, String cliente, String dni,
             double pago, String ruc, String razonSocial) {
+        this(numero, tipo, contrato, cliente, dni, pago, 0, ruc, razonSocial);
+    }
+
+    public Comprobante(String numero, String tipo, String contrato, String cliente, String dni,
+            double pago, double interes, String ruc, String razonSocial) {
+        this.interes = interes;
         this.numero = numero;
         this.tipo = tipo;
         this.contrato = contrato;
@@ -26,12 +37,18 @@ public class Comprobante {
         this.dni = dni;
         this.pago = pago;
         this.fecha = LocalDate.now();
-        this.ruc = ruc == null ? "" : ruc;
-        this.razonSocial = razonSocial == null ? "" : razonSocial;
+        this.ruc = "";
+        this.razonSocial = "";
+        if (ruc != null) {
+            this.ruc = ruc;
+        }
+        if (razonSocial != null) {
+            this.razonSocial = razonSocial;
+        }
         // 50% del pago se considera correspondiente a construccion y es gravado.
         this.baseConstruccion = pago * 0.50;
-        this.igv = baseConstruccion * 0.18;
-        this.total = pago + igv;
+        this.igv = Math.round(baseConstruccion * 0.18 * 100) / 100.0;
+        this.total = Math.round((pago + interes + igv) * 100) / 100.0;
     }
 
     public String getNumero() {
@@ -86,3 +103,4 @@ public class Comprobante {
         return numero + " | " + fecha + " | " + tipo + " | Contrato " + contrato + " | " + cliente + " | Pago S/ " + String.format("%.2f", pago) + " | IGV S/ " + String.format("%.2f", igv) + " | Total S/ " + String.format("%.2f", total);
     }
 }
+

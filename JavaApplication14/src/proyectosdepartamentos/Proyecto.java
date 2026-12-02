@@ -26,12 +26,51 @@ public class Proyecto {
     }
 
     public boolean agregarUnidad(Unidad unidad) {
-        if (cantidadUnidades >= unidades.length || buscarUnidad(unidad.getCodigo()) != null) {
+        if (unidad == null || cantidadUnidades >= unidades.length || buscarUnidad(unidad.getCodigo()) != null) {
+            return false;
+        }
+        if (!puedeUsarTorre(unidad.getTorre(), null) || unidad.getPiso() < 1
+                || unidad.getPiso() > pisosPorTorre) {
             return false;
         }
         unidades[cantidadUnidades] = unidad;
         cantidadUnidades++;
         return true;
+    }
+
+    // Cuenta torres diferentes. Al editar, omite la unidad que se va a reemplazar.
+    public int contarTorres(Unidad excluir) {
+        String[] torres = new String[cantidadUnidades];
+        int total = 0;
+        for (int i = 0; i < cantidadUnidades; i++) {
+            if (unidades[i] == excluir) {
+                continue;
+            }
+            String torre = unidades[i].getTorre();
+            boolean existe = false;
+            for (int j = 0; j < total; j++) {
+                if (torres[j].equalsIgnoreCase(torre)) {
+                    existe = true;
+                }
+            }
+            if (!existe) {
+                torres[total] = torre;
+                total++;
+            }
+        }
+        return total;
+    }
+
+    public boolean puedeUsarTorre(String torre, Unidad excluir) {
+        if (torre == null || torre.trim().isEmpty()) {
+            return false;
+        }
+        for (int i = 0; i < cantidadUnidades; i++) {
+            if (unidades[i] != excluir && unidades[i].getTorre().equalsIgnoreCase(torre)) {
+                return true;
+            }
+        }
+        return contarTorres(excluir) < cantidadTorres;
     }
 
     public Unidad buscarUnidad(String codigo) {
@@ -46,6 +85,9 @@ public class Proyecto {
     public boolean eliminarUnidad(String codigo) {
         for (int i = 0; i < cantidadUnidades; i++) {
             if (unidades[i].getCodigo().equalsIgnoreCase(codigo)) {
+                if (!unidades[i].getEstado().equals("Disponible")) {
+                    return false;
+                }
                 for (int j = i; j < cantidadUnidades - 1; j++) {
                     unidades[j] = unidades[j + 1];
                 }
@@ -119,5 +161,9 @@ public class Proyecto {
 
     public void setFechaEntrega(String fechaEntrega) {
         this.fechaEntrega = fechaEntrega;
+    }
+    @Override
+    public String toString() {
+        return codigo + " - " + nombre;
     }
 }

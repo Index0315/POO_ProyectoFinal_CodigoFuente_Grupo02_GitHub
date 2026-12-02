@@ -111,4 +111,8 @@ public class Cliente {
     public String nombreCompleto() {
         return nombres + " " + apellidos;
     }
+    @Override
+    public String toString() {
+        return dni + " - " + nombreCompleto();
+    }
 }

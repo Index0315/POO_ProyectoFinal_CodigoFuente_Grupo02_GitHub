@@ -14,8 +14,14 @@ public class Penthouse extends Unidad {
     @Override
     public double calcularPrecio() {
         double precio = getAreaTechada() * getPrecioBaseM2();
-        precio = precio + (precio * RECARGO_VISTA) + (precio * RECARGO_AZOTEA);
-        return precio;
+        double recargo = 0;
+        if (getVista().equalsIgnoreCase("Exterior")) {
+            recargo += precio * RECARGO_VISTA;
+        }
+        if (getAreaLibre() > 0) {
+            recargo += precio * RECARGO_AZOTEA;
+        }
+        return precio + recargo;
     }
 
     @Override

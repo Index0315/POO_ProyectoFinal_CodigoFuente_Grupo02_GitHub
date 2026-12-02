@@ -1,5 +1,7 @@
 package comprobantes;
 
+import utilitario.Validaciones;
+
 public class GestorComprobantes {
 
     private Comprobante[] comprobantes = new Comprobante[100];
@@ -7,33 +9,44 @@ public class GestorComprobantes {
     private int correlativo = 1;
 
     public Comprobante emitir(String tipo, String contrato, String cliente, String dni, double pago, String ruc, String razonSocial) {
+        return emitir(tipo, contrato, cliente, dni, pago, 0, ruc, razonSocial);
+    }
+
+    public Comprobante emitir(String tipo, String contrato, String cliente, String dni, double pago,
+            double interes, String ruc, String razonSocial) {
+        if (!Double.isFinite(pago) || !Double.isFinite(interes) || interes < 0) return null;
         if (!(tipo.equals("Boleta") || tipo.equals("Factura"))) {
             return null;
         }
         if (contrato == null || contrato.trim().isEmpty() || cliente == null || cliente.trim().isEmpty() || dni == null || dni.trim().isEmpty() || pago <= 0) {
             return null;
         }
-        if (tipo.equals("Factura") && (ruc == null || !ruc.matches("\\d{11}") || razonSocial == null || razonSocial.trim().isEmpty())) {
+        if (tipo.equals("Factura") && (ruc == null || !Validaciones.tieneDigitos(ruc, 11) || razonSocial == null || razonSocial.trim().isEmpty())) {
             return null;
         }
         if (cantidad == comprobantes.length) {
             ampliarArreglo();
         }
         String numero = String.format("C-%06d", correlativo++);
-        Comprobante nuevo = new Comprobante(numero, tipo, contrato, cliente, dni, pago, ruc, razonSocial);
-        comprobantes[cantidad++] = nuevo;
+        Comprobante nuevo = new Comprobante(numero, tipo, contrato, cliente, dni, pago, interes, ruc, razonSocial);
+        comprobantes[cantidad] = nuevo;
+        cantidad++;
         return nuevo;
     }
 
     private void ampliarArreglo() {
         Comprobante[] nuevo = new Comprobante[comprobantes.length * 2];
-        System.arraycopy(comprobantes, 0, nuevo, 0, comprobantes.length);
+        for (int i = 0; i < comprobantes.length; i++) {
+            nuevo[i] = comprobantes[i];
+        }
         comprobantes = nuevo;
     }
 
     public Comprobante[] getComprobantes() {
         Comprobante[] copia = new Comprobante[cantidad];
-        System.arraycopy(comprobantes, 0, copia, 0, cantidad);
+        for (int i = 0; i < cantidad; i++) {
+            copia[i] = comprobantes[i];
+        }
         return copia;
     }
 

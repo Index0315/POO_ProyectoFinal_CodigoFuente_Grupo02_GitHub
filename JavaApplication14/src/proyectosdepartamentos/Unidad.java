@@ -100,4 +100,8 @@ public abstract class Unidad {
     public void setEstado(String estado) {
         this.estado = estado;
     }
+    @Override
+    public String toString() {
+        return codigo + " / Torre " + torre + " / " + getTipo() + " / S/ " + String.format("%.2f", calcularPrecio());
+    }
 }

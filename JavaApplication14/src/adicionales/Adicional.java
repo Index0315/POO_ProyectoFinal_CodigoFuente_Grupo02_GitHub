@@ -6,6 +6,7 @@ public class Adicional {
     private String nombre;
     private double precio;
     private int cantidadDisponible;
+    private int cantidadReservada;
     private String codigoProyecto;
 
     public Adicional(String codigo, String nombre, double precio, int cantidadDisponible, String codigoProyecto) {
@@ -56,8 +57,22 @@ public class Adicional {
         this.codigoProyecto = codigoProyecto;
     }
 
+    public int getCantidadReservada() {
+        return cantidadReservada;
+    }
+
+    public void reservar() {
+        cantidadDisponible--;
+        cantidadReservada++;
+    }
+
+    public void liberar() {
+        cantidadDisponible++;
+        cantidadReservada--;
+    }
+
     @Override
     public String toString() {
-        return codigo + " - " + nombre + " (" + codigoProyecto + ")";
+        return codigo + " - " + nombre + " | S/ " + precio + " | Stock: " + cantidadDisponible;
     }
 }

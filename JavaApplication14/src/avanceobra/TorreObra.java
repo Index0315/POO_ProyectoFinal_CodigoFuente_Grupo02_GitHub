@@ -5,6 +5,14 @@ public class TorreObra {
     private String proyecto;
     private String torre;
     private PartidaObra[] partidas;
+    private personal.Empleado ingeniero;
+
+    public void setIngeniero(personal.Empleado ingeniero) {
+        this.ingeniero = ingeniero;
+    }
+    public personal.Empleado getIngeniero() {
+        return ingeniero;
+    }
 
     public TorreObra(String proyecto, String torre) {
         this.proyecto = proyecto;

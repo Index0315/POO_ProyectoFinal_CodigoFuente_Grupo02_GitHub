@@ -43,6 +43,10 @@ public class DatoInventario {
     }
 
     public double getPorcentajeVendido() {
-        return getTotal() == 0 ? 0 : (vendidas + entregadas) * 100.0 / getTotal();
+        if (getTotal() == 0) {
+            return 0;
+        }
+        return (vendidas + entregadas) * 100.0 / getTotal();
     }
 }
+

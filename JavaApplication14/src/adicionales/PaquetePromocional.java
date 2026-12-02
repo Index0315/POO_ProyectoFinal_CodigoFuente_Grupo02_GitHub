@@ -16,7 +16,8 @@ public class PaquetePromocional {
         if (adicionales != null) {
             for (int i = 0; i < adicionales.length && i < this.adicionalesIncluidos.length; i++) {
                 if (adicionales[i] != null) {
-                    this.adicionalesIncluidos[this.cantidadAdicionales++] = adicionales[i];
+                    this.adicionalesIncluidos[this.cantidadAdicionales] = adicionales[i];
+                    this.cantidadAdicionales++;
                 }
             }
         }
@@ -73,5 +74,9 @@ public class PaquetePromocional {
             }
         }
         return false;
+    }
+    @Override
+    public String toString() {
+        return nombre + " - S/ " + precioPromocional + " (" + getDetalleAdicionales() + ")";
     }
 }
